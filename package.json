@@ -1,0 +1,8 @@
+{
+  "name": "hostel-management-system",
+  "private": true,
+  "version": "1.0.0",
+  "scripts": {
+    "dev:all": "npm --prefix frontend run dev"
+  }
+}

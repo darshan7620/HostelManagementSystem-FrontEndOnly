@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react';
 import {
   createFee,
-  getFees,
-  getPayableFees,
-  getPayments,
-  getStudents,
+  listFees,
+  listPayableFees,
+  listPayments,
   recordPayment,
-} from '../../api/client';
+} from '../../services/feeService';
+import { listStudents } from '../../services/studentService';
+import { getApiError } from '../../utils/apiError';
 
 const emptyFeeForm = {
   student_id: '',
@@ -33,24 +34,15 @@ export default function FeesPage() {
   const [error, setError] = useState('');
   const [payError, setPayError] = useState('');
 
-  const load = async () => {
+  const load = () => {
     setError('');
     try {
-      const [f, payable, p, s] = await Promise.all([
-        getFees(),
-        getPayableFees(),
-        getPayments(),
-        getStudents(),
-      ]);
-      setFees(f.data);
-      setPayableFees(payable.data);
-      setPayments(p.data);
-      setStudents(s.data);
+      setFees(listFees());
+      setPayableFees(listPayableFees());
+      setPayments(listPayments());
+      setStudents(listStudents());
     } catch (err) {
-      setError(
-        err.response?.data?.detail ||
-          'Failed to load fee data. Make sure the backend is running on port 8000.'
-      );
+      setError(getApiError(err, 'Failed to load fee data.'));
     }
   };
 
@@ -58,11 +50,11 @@ export default function FeesPage() {
     load();
   }, []);
 
-  const addFee = async (e) => {
+  const addFee = (e) => {
     e.preventDefault();
     setError('');
     try {
-      await createFee({
+      createFee({
         student_id: Number(feeForm.student_id),
         fee_type: feeForm.fee_type,
         amount: Number(feeForm.amount),
@@ -70,9 +62,9 @@ export default function FeesPage() {
         month_year: feeForm.month_year || null,
       });
       setFeeForm(emptyFeeForm);
-      await load();
+      load();
     } catch (err) {
-      setError(err.response?.data?.detail || 'Failed to create fee');
+      setError(getApiError(err, 'Failed to create fee'));
     }
   };
 
@@ -86,23 +78,20 @@ export default function FeesPage() {
     setPayError('');
   };
 
-  const addPayment = async (e) => {
+  const addPayment = (e) => {
     e.preventDefault();
     setPayError('');
     try {
-      await recordPayment({
+      recordPayment({
         fee_record_id: Number(payForm.fee_record_id),
         amount_paid: Number(payForm.amount_paid),
         payment_date: payForm.payment_date,
         mode: payForm.mode,
       });
       setPayForm(emptyPayForm);
-      await load();
+      load();
     } catch (err) {
-      const detail = err.response?.data?.detail;
-      setPayError(
-        typeof detail === 'string' ? detail : detail?.[0]?.msg || 'Failed to record payment'
-      );
+      setPayError(getApiError(err, 'Failed to record payment'));
     }
   };
 

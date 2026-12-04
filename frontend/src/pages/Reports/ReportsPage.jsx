@@ -3,7 +3,8 @@ import {
   getOccupancyReport,
   getPaymentReport,
   getStudentReport,
-} from '../../api/client';
+} from '../../services/reportService';
+import { getApiError } from '../../utils/apiError';
 
 function formatMoney(value) {
   const num = Number(value ?? 0);
@@ -17,25 +18,14 @@ export default function ReportsPage() {
   const [error, setError] = useState('');
 
   useEffect(() => {
-    const load = async () => {
-      setError('');
-      try {
-        const [s, o, p] = await Promise.all([
-          getStudentReport(),
-          getOccupancyReport(),
-          getPaymentReport(),
-        ]);
-        setStudentReport(s.data);
-        setOccupancy(o.data);
-        setPayments(p.data);
-      } catch (err) {
-        setError(
-          err.response?.data?.detail ||
-            'Failed to load reports. Ensure the backend is running.'
-        );
-      }
-    };
-    load();
+    setError('');
+    try {
+      setStudentReport(getStudentReport());
+      setOccupancy(getOccupancyReport());
+      setPayments(getPaymentReport());
+    } catch (err) {
+      setError(getApiError(err, 'Failed to load reports.'));
+    }
   }, []);
 
   return (

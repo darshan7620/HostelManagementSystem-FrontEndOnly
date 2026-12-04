@@ -25,11 +25,24 @@ api.interceptors.response.use(
     const url = error.config?.url || '';
     const isAuthRequest = url.includes('/auth/login') || url.includes('/auth/signup');
     if (error.response?.status === 401 && !isAuthRequest) {
-      localStorage.removeItem('hostel_auth');
-      if (!window.location.pathname.startsWith('/login') &&
-          !window.location.pathname.startsWith('/signup') &&
-          window.location.pathname !== '/') {
-        window.location.href = '/login';
+      // Local authentication no longer uses JWT. Only a legacy envelope with a
+      // real token may be cleared here; a local session must survive 401s from
+      // business endpoints that have not been migrated yet.
+      let isLegacySession = false;
+      try {
+        const raw = localStorage.getItem('hostel_auth');
+        const parsed = raw ? JSON.parse(raw) : null;
+        isLegacySession = Boolean(parsed?.token && parsed?.version === undefined);
+      } catch {
+        isLegacySession = false;
+      }
+      if (isLegacySession) {
+        localStorage.removeItem('hostel_auth');
+        if (!window.location.pathname.startsWith('/login') &&
+            !window.location.pathname.startsWith('/signup') &&
+            window.location.pathname !== '/') {
+          window.location.href = '/login';
+        }
       }
     }
     return Promise.reject(error);

@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
 import {
+  calculateBill,
   generateMessFee,
-  getAttendance,
-  getMessBill,
-  getStudents,
+  listAttendance,
   recordAttendance,
-} from '../../api/client';
+} from '../../services/messService';
+import { listStudents } from '../../services/studentService';
 import { getApiError } from '../../utils/apiError';
 
 export default function MessPage() {
@@ -29,21 +29,24 @@ export default function MessPage() {
   });
   const [calculating, setCalculating] = useState(false);
 
-  const load = async () => {
-    const [s, a] = await Promise.all([getStudents(), getAttendance()]);
-    setStudents(s.data);
-    setAttendance(a.data);
+  const load = () => {
+    try {
+      setStudents(listStudents());
+      setAttendance(listAttendance());
+    } catch (err) {
+      setAttendanceError(getApiError(err, 'Failed to load mess data.'));
+    }
   };
 
   useEffect(() => {
     load();
   }, []);
 
-  const submitAttendance = async (e) => {
+  const submitAttendance = (e) => {
     e.preventDefault();
     setAttendanceError('');
     try {
-      await recordAttendance({
+      recordAttendance({
         student_id: Number(attendanceForm.student_id),
         attendance_date: attendanceForm.attendance_date,
         meal_type: attendanceForm.meal_type,
@@ -58,13 +61,13 @@ export default function MessPage() {
       if (!billStudentId) {
         setBillStudentId(attendanceForm.student_id);
       }
-      await load();
+      load();
     } catch (err) {
       setAttendanceError(getApiError(err, 'Failed to record attendance'));
     }
   };
 
-  const calcBill = async () => {
+  const calcBill = () => {
     setBillError('');
     setBill(null);
     if (!billStudentId) {
@@ -77,8 +80,7 @@ export default function MessPage() {
     }
     setCalculating(true);
     try {
-      const res = await getMessBill(Number(billStudentId), monthYear);
-      setBill(res.data);
+      setBill(calculateBill(Number(billStudentId), monthYear));
     } catch (err) {
       setBillError(getApiError(err, 'Failed to calculate bill'));
     } finally {
@@ -86,14 +88,14 @@ export default function MessPage() {
     }
   };
 
-  const handleGenerateFee = async () => {
+  const handleGenerateFee = () => {
     if (!billStudentId) {
       setBillError('Please select a student first.');
       return;
     }
     setBillError('');
     try {
-      await generateMessFee(Number(billStudentId), monthYear);
+      generateMessFee(Number(billStudentId), monthYear);
       alert('Mess fee record created/updated in Fees section.');
     } catch (err) {
       setBillError(getApiError(err, 'Failed to generate fee'));

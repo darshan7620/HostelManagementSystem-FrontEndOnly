@@ -1,78 +1,105 @@
-import { createContext, useContext, useEffect, useMemo, useState } from 'react';
-import { getMe, login as apiLogin, signup as apiSignup } from '../api/client';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+} from 'react';
+import {
+  clearNotice as clearStoredNotice,
+  login as authLogin,
+  logout as authLogout,
+  restoreSession,
+  signup as authSignup,
+} from '../services/authService';
 
 const AuthContext = createContext(null);
 
-const STORAGE_KEY = 'hostel_auth';
-
-function loadStoredAuth() {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    return raw ? JSON.parse(raw) : null;
-  } catch {
-    return null;
-  }
-}
-
+/**
+ * Local-session provider. The public context API is unchanged for the existing
+ * pages (`receptionist`, `isAuthenticated`, `loading`, `login`, `signup`,
+ * `logout`); `token` is kept only for compatibility and is always null.
+ */
 export function AuthProvider({ children }) {
-  const [auth, setAuth] = useState(loadStoredAuth);
+  const [auth, setAuth] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [notice, setNotice] = useState(null);
 
   useEffect(() => {
-    const init = async () => {
-      const stored = loadStoredAuth();
-      if (!stored?.token) {
-        setLoading(false);
-        return;
-      }
+    let active = true;
 
-      try {
-        const res = await getMe();
-        const updated = { ...stored, receptionist: res.data };
-        setAuth(updated);
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
-      } catch {
+    try {
+      const restored = restoreSession();
+      if (active) {
+        setAuth(
+          restored.receptionist
+            ? { receptionist: restored.receptionist, session: restored.session }
+            : null,
+        );
+        setNotice(restored.notice || null);
+      }
+    } catch (error) {
+      if (active) {
         setAuth(null);
-        localStorage.removeItem(STORAGE_KEY);
-      } finally {
+        setNotice(
+          error?.message
+            || 'Saved data could not be read. Use recovery options before continuing.',
+        );
+      }
+    } finally {
+      if (active) {
         setLoading(false);
       }
+    }
+
+    return () => {
+      active = false;
     };
-    init();
   }, []);
 
-  const login = async (username, password) => {
-    const res = await apiLogin({ username, password });
-    const data = { token: res.data.token, receptionist: res.data.receptionist };
-    setAuth(data);
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
-    return data;
-  };
+  const login = useCallback(async (username, password) => {
+    const result = await authLogin({ username, password });
+    clearStoredNotice();
+    setNotice(null);
+    setAuth({ receptionist: result.receptionist, session: result.session });
+    return result;
+  }, []);
 
-  const signup = async (payload) => {
-    const res = await apiSignup(payload);
-    const data = { token: res.data.token, receptionist: res.data.receptionist };
-    setAuth(data);
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
-    return data;
-  };
+  const signup = useCallback(async (payload) => {
+    const result = await authSignup(payload);
+    clearStoredNotice();
+    setNotice(null);
+    setAuth({ receptionist: result.receptionist, session: result.session });
+    return result;
+  }, []);
 
-  const logout = () => {
+  const logout = useCallback(() => {
+    authLogout();
     setAuth(null);
-    localStorage.removeItem(STORAGE_KEY);
-  };
+    setNotice(null);
+    clearStoredNotice();
+  }, []);
+
+  const dismissNotice = useCallback(() => {
+    clearStoredNotice();
+    setNotice(null);
+  }, []);
 
   const value = useMemo(
     () => ({
-      token: auth?.token,
-      receptionist: auth?.receptionist,
-      isAuthenticated: Boolean(auth?.token),
+      token: null,
+      receptionist: auth?.receptionist ?? null,
+      session: auth?.session ?? null,
+      isAuthenticated: Boolean(auth?.receptionist),
       loading,
+      notice,
       login,
       signup,
       logout,
+      dismissNotice,
     }),
-    [auth, loading]
+    [auth, loading, notice, login, signup, logout, dismissNotice],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

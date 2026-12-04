@@ -1,18 +1,22 @@
 import { useEffect, useState } from 'react';
 import {
-  assignRoom,
   createRoom,
-  getAllocations,
-  getAvailableRooms,
-  getRooms,
-  getStudents,
-} from '../../api/client';
+  listAvailableRooms,
+  listRooms,
+} from '../../services/roomService';
+import {
+  assignRoom,
+  listAllocations,
+} from '../../services/allocationService';
+import { listStudents } from '../../services/studentService';
+import { getApiError } from '../../utils/apiError';
 
 export default function RoomsPage() {
   const [rooms, setRooms] = useState([]);
   const [available, setAvailable] = useState([]);
   const [students, setStudents] = useState([]);
   const [allocations, setAllocations] = useState([]);
+  const [error, setError] = useState('');
   const [roomForm, setRoomForm] = useState({
     room_no: '',
     block: '',
@@ -25,17 +29,16 @@ export default function RoomsPage() {
     from_date: '',
   });
 
-  const load = async () => {
-    const [r, a, s, al] = await Promise.all([
-      getRooms(),
-      getAvailableRooms(),
-      getStudents(),
-      getAllocations(),
-    ]);
-    setRooms(r.data);
-    setAvailable(a.data);
-    setStudents(s.data);
-    setAllocations(al.data);
+  const load = () => {
+    try {
+      setRooms(listRooms());
+      setAvailable(listAvailableRooms());
+      setStudents(listStudents());
+      setAllocations(listAllocations());
+      setError('');
+    } catch (err) {
+      setError(getApiError(err, 'Failed to load rooms.'));
+    }
   };
 
   useEffect(() => {
@@ -44,20 +47,30 @@ export default function RoomsPage() {
 
   const addRoom = async (e) => {
     e.preventDefault();
-    await createRoom(roomForm);
-    setRoomForm({ room_no: '', block: '', capacity: 2, status: 'available' });
-    load();
+    try {
+      createRoom(roomForm);
+      setRoomForm({ room_no: '', block: '', capacity: 2, status: 'available' });
+      setError('');
+      load();
+    } catch (err) {
+      setError(getApiError(err, 'Save failed'));
+    }
   };
 
-  const handleAssign = async (e) => {
+  const handleAssign = (e) => {
     e.preventDefault();
-    await assignRoom({
-      student_id: Number(assignForm.student_id),
-      room_id: Number(assignForm.room_id),
-      from_date: assignForm.from_date,
-    });
-    setAssignForm({ student_id: '', room_id: '', from_date: '' });
-    load();
+    try {
+      assignRoom({
+        student_id: Number(assignForm.student_id),
+        room_id: Number(assignForm.room_id),
+        from_date: assignForm.from_date,
+      });
+      setAssignForm({ student_id: '', room_id: '', from_date: '' });
+      setError('');
+      load();
+    } catch (err) {
+      setError(getApiError(err, 'Assign failed'));
+    }
   };
 
   return (
@@ -66,6 +79,7 @@ export default function RoomsPage() {
         <h2>Room Allocation</h2>
         <p>Assign rooms, check availability, and track room status.</p>
       </div>
+      {error && <p className="error">{error}</p>}
       <div className="card">
         <h3>Add Room</h3>
         <form onSubmit={addRoom}>

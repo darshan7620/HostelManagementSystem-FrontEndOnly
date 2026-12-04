@@ -2,9 +2,10 @@ import { useEffect, useState } from 'react';
 import {
   createStudent,
   deleteStudent,
-  getStudents,
+  listStudents,
   updateStudent,
-} from '../../api/client';
+} from '../../services/studentService';
+import { getApiError } from '../../utils/apiError';
 
 const emptyForm = { roll_no: '', full_name: '', email: '', phone: '', course: '' };
 
@@ -14,13 +15,12 @@ export default function StudentsPage() {
   const [editId, setEditId] = useState(null);
   const [error, setError] = useState('');
 
-  const load = async () => {
+  const load = () => {
     try {
-      const res = await getStudents();
-      setStudents(res.data);
+      setStudents(listStudents());
       setError('');
-    } catch {
-      setError('Failed to load students. Is the backend running?');
+    } catch (err) {
+      setError(getApiError(err, 'Failed to load students.'));
     }
   };
 
@@ -40,7 +40,7 @@ export default function StudentsPage() {
       setEditId(null);
       load();
     } catch (err) {
-      setError(err.response?.data?.detail || 'Save failed');
+      setError(getApiError(err, 'Save failed'));
     }
   };
 
@@ -55,10 +55,18 @@ export default function StudentsPage() {
     });
   };
 
-  const handleDelete = async (id) => {
+  const handleDelete = (id) => {
     if (!confirm('Delete this student?')) return;
-    await deleteStudent(id);
-    load();
+    try {
+      deleteStudent(id);
+      if (editId === id) {
+        setEditId(null);
+        setForm(emptyForm);
+      }
+      load();
+    } catch (err) {
+      setError(getApiError(err, 'Delete failed'));
+    }
   };
 
   return (

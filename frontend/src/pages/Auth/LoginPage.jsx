@@ -1,18 +1,28 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { getApiError } from '../../utils/apiError';
 import './Auth.css';
 
 export default function LoginPage() {
-  const { login } = useAuth();
+  const { login, notice, dismissNotice } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const from = location.state?.from || '/students';
 
   const [form, setForm] = useState({ username: '', password: '' });
   const [error, setError] = useState('');
+  const [sessionNotice, setSessionNotice] = useState('');
   const [submitting, setSubmitting] = useState(false);
+
+  // Show a pending one-time notice (legacy JWT or expired session), then
+  // remove it from storage so it is not shown again after a refresh.
+  useEffect(() => {
+    if (notice && !sessionNotice) {
+      setSessionNotice(notice);
+      dismissNotice();
+    }
+  }, [notice, sessionNotice, dismissNotice]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -39,6 +49,7 @@ export default function LoginPage() {
         <p className="auth-subtitle">
           Log in to manage students, rooms, mess, fees, and reports.
         </p>
+        {sessionNotice && <p className="auth-error">{sessionNotice}</p>}
         {error && <p className="auth-error">{error}</p>}
         <form className="auth-form" onSubmit={handleSubmit}>
           <label>
